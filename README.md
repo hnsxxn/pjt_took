@@ -12,7 +12,8 @@ React Native와 Expo가 앱의 기준 소스입니다. 브라우저는 같은 �
 | 서버·API·데이터·전환 계획 | [기술 명세](docs/02-engineering.md) |
 | 미성년자 보호·개인정보·신고 처리 | [안전 운영 계획](docs/03-safety.md) |
 | 12주 간트·의존 관계·책임 | [출시 일정](docs/04-roadmap.md) |
-| 1인 개발 비용·990원 단품 실험 | [사업 계획](docs/05-business.md) · [계산 가능한 Excel](docs/Took-Plan.xlsx) |
+| 1인 개발 비용·광고 민감도 | [사업 계획](docs/05-business.md) · [계산 가능한 Excel](docs/Took-Plan.xlsx) |
+| 캐릭터·보상·기부·확장 아이디어 | [툭이의 옷장 기획안](docs/08-wardrobe.md) |
 | 기기 검증·심사·배포와 복구 | [QA 및 출시 절차](docs/06-release.md) |
 | 정책 근거와 미확정 항목 | [공식 출처](docs/07-sources.md) |
 
