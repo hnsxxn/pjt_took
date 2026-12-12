@@ -11,6 +11,8 @@
 7. [Google Play 아동 안전 기준](https://support.google.com/googleplay/android-developer/answer/14747720?hl=en) — 소셜·데이트 분류 적용 여부, 공개 기준, 신고 수단, 아동 안전 담당자와 대응 절차 확인.
 8. [Google Play 서비스 수수료](https://support.google.com/googleplay/android-developer/answer/112622?hl=en) — 지역, 상품, 프로그램별 차이가 있어 시나리오 순수취율과 분리한다.
 
+9. [AWS Lightsail 요금표](https://aws.amazon.com/lightsail/pricing/) — 공개 IPv4 Linux 월 USD 7 플랜을 소형 실험 예시로 사용했다. 실제 리전·세금·초과 요금·백업·부하 한도 확인 후 결정한다.
+
 ## 추가 검토 · 출시 전 미결
 
 [개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법), [청소년 보호법](https://www.law.go.kr/법령/청소년보호법), [국가법령정보센터](https://www.law.go.kr/)의 랜덤채팅 관련 현행 고시, 청소년유해매체물 해당성, 본인확인 조치, 정보 보관 및 사업자 의무를 한국 법률 전문가와 검토한다. [Android 대상 API](https://developer.android.com/google/play/requirements/target-sdk)와 [Apple 제출 요건](https://developer.apple.com/news/upcoming-requirements/)은 제출 빌드 시점에 다시 확인한다.
