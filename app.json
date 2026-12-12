@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "took.",
+    "slug": "took-mobile",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "icon": "./rest.png",
+    "android": { "package": "kr.took.mobile.preview" },
+    "ios": { "bundleIdentifier": "kr.took.mobile.preview" },
+    "plugins": ["expo-secure-store"]
+  }
+}
