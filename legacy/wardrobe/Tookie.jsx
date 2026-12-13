@@ -1,5 +1,5 @@
 import React from 'react'
-import { Svg, Path, Circle, Ellipse, G } from './shapes'
+import { Svg, Path, Circle, Ellipse, G } from '../../shapes'
 const leaf = '#496147',
   ink = '#513a32',
   cream = '#fff4da',

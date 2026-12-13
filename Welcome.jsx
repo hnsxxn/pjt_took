@@ -370,7 +370,7 @@ export default function Welcome({ post, enter, initial, privacy, rules }) {
                     </Text>
                     <Text style={copy}>
                       {second
-                        ? '한 사람과 무작위로 연결되면\n서로의 첫 문장이 동시에 보여요.\n대화는 언제든 끝낼 수 있어요.'
+                        ? '한 사람과 무작위로 연결되면\n첫 문장이 오가고 내 숲이 자라요.\n대화는 언제든 끝낼 수 있어요.'
                         : '기쁜 일도, 마음에 걸린 일도 괜찮아요.\n이름을 밝히지 않고 다른 한 사람과\n오늘 있었던 일을 나누는 곳이에요.'}
                     </Text>
                   </View>

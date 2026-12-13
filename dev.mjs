@@ -6,9 +6,9 @@ const ctx = await context({
   bundle: true,
   alias: { 'react-native': 'react-native-web' },
   resolveExtensions: ['.web.js', '.jsx', '.js', '.json'],
-  loader: { '.png': 'dataurl' },
+  loader: { '.mp3': 'dataurl', '.jpg': 'dataurl', '.png': 'dataurl' },
   outfile: 'bundle.js',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
   minify: true,
   plugins: [
     {

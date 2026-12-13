@@ -12,7 +12,7 @@ const letters = [
   'M125 10Q123 32 123 53M144 24Q135 33 123 39M130 36Q139 52 146 52',
 ]
 
-export function Mark({ width, dark, t = 1 }) {
+export function Mark({ width, dark, t = 1, sprout = false }) {
   const ink = dark ? '#F6EFE3' : '#445C43',
     gold = '#E8B26E'
   const carry = ease(t, 0.07, 0.31),
@@ -75,6 +75,18 @@ export function Mark({ width, dark, t = 1 }) {
           />
         </G>
         <Circle cx={x + 1 + lean} cy={y - 13} r={7.4} fill={gold} />
+        {sprout && (
+          <G transform={'translate(160 47) scale(' + ease(t, 0.7, 1) + ')'}>
+            <Path
+              d="M0 0 Q-4 -14 2 -20"
+              stroke={ink}
+              strokeWidth={2.1}
+              fill="none"
+            />
+            <Path d="M0 -10Q-13 -10 -14 -22Q-1 -21 0 -10" fill="#638657" />
+            <Path d="M0 -16Q0 -28 10 -29Q11 -18 0 -16" fill="#A4BD72" />
+          </G>
+        )}
         <Ellipse
           cx={dotX}
           cy={dotY + press * 0.5}
@@ -119,7 +131,7 @@ export function Intro({ dark, replay }) {
   }, [replay])
   return (
     <View pointerEvents="none" style={{ alignSelf: 'center' }}>
-      <Mark width={178} dark={dark} t={t} />
+      <Mark sprout width={178} dark={dark} t={t} />
     </View>
   )
 }

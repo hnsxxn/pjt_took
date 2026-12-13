@@ -2,11 +2,20 @@
   "expo": {
     "name": "took.",
     "slug": "took-mobile",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./rest.png",
-    "android": { "package": "kr.took.mobile.preview" },
+    "android": {
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
+      "package": "kr.took.mobile.preview"
+    },
     "ios": { "bundleIdentifier": "kr.took.mobile.preview" },
-    "plugins": ["expo-secure-store"]
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-audio",
+        { "microphonePermission": false, "recordAudioAndroid": false }
+      ]
+    ]
   }
 }

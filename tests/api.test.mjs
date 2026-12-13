@@ -34,56 +34,35 @@ before(async () => {
     '/api'
 })
 after(() => child?.kill())
-import { initial, dayKST, reward, catalog } from '../rewards.mjs'
-test('KST midnight, nonconsecutive milestones and daily caps', () => {
+import { dayKST, grow, stage, milestones } from '../forest.mjs'
+test('KST, pauses, daily limit and stages', () => {
   const day = dayKST(Date.parse('2026-12-13T14:59:59Z'))
   assert.equal(dayKST(Date.parse('2026-12-13T15:00:00Z')), day + 1)
-  let s = initial()
-  for (let i = 0; i < 7; i++) {
-    for (const kind of ['visit', 'first']) {
-      s = reward(s, kind, day + i * 2)
-      assert.equal(reward(s, kind, day + i * 2), s)
-    }
-    assert.equal(s.balance, [2, 4, 8, 10, 12, 14, 20][i])
-  }
-  assert.equal(
-    catalog.reduce((n, p) => n + p.cost, 0),
-    37,
-  )
+  assert.equal(grow(1, day, day).days, 1)
+  assert.equal(grow(1, day, day + 8).days, 2)
+  assert.deepEqual(milestones.map(stage), [0, 1, 2, 3, 4, 5, 6, 7, 8])
+  assert.equal(stage(364), 7)
 })
-test('private wardrobe, retries, funds, valid first lines and relogin', async () => {
-  const username = 'closet'
-  const key = await signup(username)
-  assert.ok((await send(key, ' ')).error)
-  assert.equal((await api('state', key)).closet.balance, 0)
-  const visits = await Promise.all([api('visit', key), api('visit', key)])
-  for (const v of visits) assert.equal(v.closet.balance, 1)
-  for (const action of ['wear', 'redeem'])
-    assert.ok((await api(action, key, { item: 'cap', cost: 0 })).error)
-  for (const action of ['redeem', 'redeem', 'remove', 'wear']) {
-    const { closet: c } = await api(action, key, { item: 'sprout' })
-    assert.equal(c.balance, 0)
-    assert.deepEqual(c.owned, ['sprout'])
-    assert.equal(c.wear.head, action === 'remove' ? undefined : 'sprout')
-  }
-  await api('trial', key, { points: 12 })
-  assert.equal((await send(key, '오늘')).closet.balance, 1)
-  assert.ok((await api('visit', key)).error)
-  await api('cancel', key)
+test('private forest grows on exchange, one anonymous flower per room, persists until deletion', async () => {
+  const a = await signup('seedling'),
+    b = await signup('meadow')
+  assert.equal((await send(a, '안녕')).forest.days, 0)
+  let { room, forest } = await send(b, '반가워')
+  assert.equal(forest.days, 1)
+  assert.equal((await api('state', a)).forest.days, 1)
+  assert.equal((await api('end', a, { room, gift: true })).forest.flowers, 0)
+  assert.ok((await api('end', a, { room, gift: true })).error)
+  assert.equal((await api('state', b)).forest.flowers, 1)
   await delay(700)
-  assert.equal((await send(key, '다시')).closet.balance, 1)
-  await api('cancel', key)
-  const fresh = await api('login', '', { username, password })
-  assert.equal((await api('state', fresh.key)).closet.wear.head, 'sprout')
-  assert.deepEqual(
-    (await api('state', await signup('otheruser'))).closet.owned,
-    [],
-  )
+  await send(a, '다시')
+  const next = await send(b, '또')
+  assert.equal(next.forest.days, 1)
+  await api('block', b, { room: next.room, gift: true })
+  assert.equal((await api('state', a)).forest.flowers, 0)
+  const fresh = await api('login', '', { username: 'meadow', password })
+  assert.equal((await api('state', fresh.key)).forest.flowers, 1)
   await api('delete', fresh.key)
-  assert.deepEqual(
-    (await api('state', await signup(username))).closet.owned,
-    [],
-  )
+  assert.equal((await api('state', await signup('meadow'))).forest.days, 0)
 })
 test('consent, login, session rotation and logout', async () => {
   const username = 'alpha'

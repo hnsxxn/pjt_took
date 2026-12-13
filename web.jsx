@@ -1,12 +1,12 @@
-import { ClosetDemo } from './Closet'
+import { Forest } from './Forest'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 createRoot(document.getElementById('root')).render(
-  new URLSearchParams(location.search).has('closet') ? (
+  new URLSearchParams(location.search).has('forest') ? (
     <SafeAreaProvider>
-      <ClosetDemo />
+      <Forest demo close={() => location.assign('/?embedded')} />
     </SafeAreaProvider>
   ) : (
     <App />

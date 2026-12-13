@@ -1,5 +1,4 @@
-import { Closet } from './Closet'
-import { Tookie } from './Tookie'
+import { Forest, Scene, Drop, Sprout } from './Forest'
 import Welcome from './Welcome'
 import { Mark } from './Logo'
 import React, { useState, useEffect, useRef } from 'react'
@@ -21,7 +20,7 @@ import { read, save, endpoint } from './session'
 const rules =
   '만 19세 이상 비공개 테스트입니다. 연락처 공유, 광고, 욕설과 성적 유도는 금지돼요. 실제 본인 인증은 제공되지 않으며 신고는 실시간 처리되지 않아요.'
 const privacy =
-  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 옷장 보유·착용 정보, 점 잔액과 적립일을 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·옷장 정보, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
+  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수를 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
 const row = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -117,7 +116,14 @@ function Took({ token, exit }) {
       if (action === 'send') write((text) => (text === params.body ? '' : text))
       if (action === 'report') note('신고를 접수했어요.')
       if (last.current.room !== data.room) {
-        if (last.current.room && !data.expired) note('대화가 끝났어요.')
+        if (last.current.room && !data.expired)
+          note(
+            data.forest?.flowers > last.current.forest?.flowers
+              ? '숲에 고마움이 담긴 꽃이 피었어요.'
+              : params.gift
+                ? '고마운 마음을 전했어요.'
+                : '대화가 끝났어요.',
+          )
         show('')
         write('')
       }
@@ -277,10 +283,7 @@ function Took({ token, exit }) {
       </View>
     </View>
   )
-  async function openCloset() {
-    show('')
-    if (await run('visit')) show('closet')
-  }
+  const openForest = () => show('forest')
   const sheet = (
     <View
       style={{
@@ -293,9 +296,26 @@ function Took({ token, exit }) {
       }}
     >
       {text(panel, 21, ink, true)}
+      {panel === '대화를 마칠까요?' && (
+        <>
+          {text('고마운 마음을 담아 상대의 숲에 꽃 한 송이를 남길 수 있어요.')}
+          {btn(
+            '꽃을 남기고 종료',
+            () => {
+              show('')
+              run('end', { gift: true })
+            },
+            true,
+          )}
+          {btn('그냥 종료', () => {
+            show('')
+            run('end')
+          })}
+        </>
+      )}
       {panel === '설정' && (
         <>
-          {!chat && !w && btn('내 툭이', openCloset)}
+          {!chat && !w && btn('나의 숲', openForest)}
           {btn(dark ? '라이트 모드' : '다크 모드', () => {
             theme(!dark)
             show('')
@@ -373,84 +393,92 @@ function Took({ token, exit }) {
       {btn('닫기', () => show(''))}
     </View>
   )
-  if (panel === 'closet' && s.closet && !w && !chat)
-    return (
-      <Closet data={s.closet} dark={dark} close={() => show('')} run={run} />
-    )
+  if (panel === 'forest' && !w && !chat)
+    return <Forest data={s.forest} dark={dark} close={() => show('')} />
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
-      <Image
-        accessible={false}
-        source={dark ? require('./nightmist.png') : require('./mist.png')}
-        resizeMode="stretch"
-        style={{
-          position: 'absolute',
-          width: '100%',
-          height: '100%',
-          top: 0,
-          left: 0,
-          opacity: chat ? 0.25 : 1,
-        }}
-      />
+      {chat || w ? (
+        <Image
+          accessible={false}
+          source={dark ? require('./nightmist.png') : require('./mist.png')}
+          resizeMode="stretch"
+          style={{
+            position: 'absolute',
+            width: '100%',
+            height: '100%',
+            top: 0,
+            left: 0,
+            opacity: chat ? 0.25 : 1,
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            height: '49%',
+            width: '100%',
+          }}
+        >
+          <Scene data={s.forest} dark={dark} fade />
+        </View>
+      )}
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, paddingHorizontal: 19 }}
       >
         <View style={{ ...row, height: 64 }}>
-          {chat || w ? (
-            logo(65)
-          ) : (
+          {logo(65)}
+          <View style={{ ...row, gap: 4 }}>
+            {!chat && !w && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="나의 숲"
+                onPress={openForest}
+                style={{ ...row, minHeight: 44, paddingHorizontal: 8, gap: 5 }}
+              >
+                <Sprout size={21} />
+                {text('나의 숲', 13, ink, true)}
+              </Pressable>
+            )}
             <Pressable
+              accessibilityLabel="설정"
               accessibilityRole="button"
-              accessibilityLabel="옷장 열기"
-              onPress={openCloset}
-              style={{
-                width: 44,
-                height: 44,
+              onPress={() => show('설정')}
+              hitSlop={5}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
-              }}
+                gap: 3,
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: 'transparent',
+                opacity: pressed ? 0.6 : 1,
+              })}
             >
-              <Tookie mini size={40} wear={s.closet?.wear} />
+              {[1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  style={{
+                    width: 3.5,
+                    height: 3.5,
+                    borderRadius: 2,
+                    backgroundColor: ink,
+                  }}
+                />
+              ))}
             </Pressable>
-          )}
-          <Pressable
-            accessibilityLabel="설정"
-            accessibilityRole="button"
-            onPress={() => show('설정')}
-            hitSlop={5}
-            style={({ pressed }) => ({
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 3,
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: 'transparent',
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            {[1, 2, 3].map((i) => (
-              <View
-                key={i}
-                style={{
-                  width: 3.5,
-                  height: 3.5,
-                  borderRadius: 2,
-                  backgroundColor: ink,
-                }}
-              />
-            ))}
-          </Pressable>
+          </View>
         </View>
         {chat ? (
           <>
             <View style={row}>
               {text('오늘 만난 누군가', 16, ink, true)}
               {btn('차단', () => show('차단할까요?'))}
-              {btn('대화 종료', () => run('end'))}
+              {btn('대화 종료', () => show('대화를 마칠까요?'))}
             </View>
             <ScrollView
               style={{ flex: 1 }}
@@ -501,6 +529,7 @@ function Took({ token, exit }) {
               paddingBottom: 64,
             }}
           >
+            <Drop />
             {text('누군가를 찾고 있어요', 20, ink, true)}
             {w.seconds >= 30 && text(w.seconds + '초째 기다리는 중이에요.')}
             <View style={{ padding: 16 }}>{text(w.body, 16, ink)}</View>
@@ -510,7 +539,11 @@ function Took({ token, exit }) {
           </ScrollView>
         ) : (
           <View
-            style={{ flex: 1, justifyContent: 'center', paddingBottom: 64 }}
+            style={{
+              flex: 1,
+              justifyContent: 'center',
+              paddingBottom: focused ? 64 : '18%',
+            }}
           >
             {form}
           </View>
@@ -520,11 +553,11 @@ function Took({ token, exit }) {
             accessibilityLiveRegion="polite"
             style={{
               position: 'absolute',
-              bottom: 72,
+              ...(chat || w ? { bottom: 72 } : { top: 80 }),
               left: 18,
               right: 18,
               padding: 12,
-              backgroundColor: '#49392f',
+              backgroundColor: '#405B45',
               borderRadius: 20,
             }}
           >
