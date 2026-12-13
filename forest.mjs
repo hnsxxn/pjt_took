@@ -7,9 +7,7 @@ export function grow(days, last, day) {
     : { days, last }
 }
 
-export const sku = 'took_leaves_3'
-export const packSize = 3
-export const boxes = [
+export const categories = [
   {
     slot: 'land',
     name: '숲',
@@ -27,35 +25,19 @@ export const boxes = [
   },
 ]
 export const emptyGarden = () => ({ owned: [], wear: {}, time: -1, season: -1 })
-export const remaining = (box, g) =>
-  Object.keys(box.items).filter((id) => !g.owned.includes(id))
-export function decorate(
-  g,
-  { action, slot, item, count, time, season },
-  random,
-) {
+export function decorate(g, { action, slot, item, time, season }) {
   if (action === 'scenery') {
     if (![-1, 0, 1, 2].includes(time) || ![-1, 0, 1, 2, 3].includes(season))
       throw '풍경을 다시 골라 주세요.'
     return { ...g, time, season }
   }
-  const box = boxes.find((b) => b.slot === slot)
-  if (!box) throw '상자를 다시 골라 주세요.'
-  const next = { ...g, wear: { ...g.wear } }
-  if (action === 'openBox') {
-    const pool = remaining(box, g)
-    if (count !== g.owned.length) throw '보관함을 다시 확인해 주세요.'
-    if (!pool.length) throw '모두 모았어요.'
-    if (g.leaves < 1) throw '잎새가 부족해요.'
-    item = pool[random(pool.length)]
-    next.owned = [...g.owned, item]
-    next.leaves--
-  } else if (
+  const box = categories.find((b) => b.slot === slot)
+  if (
+    !box ||
     action !== 'place' ||
     (item !== null &&
       (!Object.hasOwn(box.items, item) || !g.owned.includes(item)))
   )
     throw '보유한 장식만 놓을 수 있어요.'
-  next.wear[slot] = item
-  return next
+  return { ...g, wear: { ...g.wear, [slot]: item } }
 }

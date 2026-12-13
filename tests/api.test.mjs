@@ -34,84 +34,39 @@ before(async () => {
     '/api'
 })
 after(() => child?.kill())
-import { decorate, emptyGarden, boxes, remaining } from '../forest.mjs'
-import { checkOrder } from '../play.mjs'
-test('equal unowned pool, full boxes, stale requests, slots', () => {
-  let g = { ...emptyGarden(), leaves: 10 }
-  for (const box of boxes) {
-    const action = { action: 'openBox', slot: box.slot }
-    for (let i = 3; i > 0; i--) {
-      const count = g.owned.length
-      g = decorate(g, { ...action, count }, (n) => {
-        assert.equal(n, i)
-        return n - 1
-      })
-      assert.equal(remaining(box, g).length, i - 1)
-      assert.throws(() => decorate(g, { ...action, count }, () => 0))
-    }
-    assert.throws(() =>
-      decorate(g, { ...action, count: g.owned.length }, () => 0),
-    )
-  }
-  assert.equal(g.leaves, 1)
-  assert.equal(new Set(g.owned).size, 9)
+import { decorate, emptyGarden } from '../forest.mjs'
+test('previously owned decorations can still be placed and removed', () => {
+  const old = { ...emptyGarden(), owned: ['fox'] }
+  const placed = decorate(old, { action: 'place', slot: 'animal', item: 'fox' })
+  assert.equal(placed.wear.animal, 'fox')
+  assert.equal(
+    decorate(placed, { action: 'place', slot: 'animal', item: null }).wear
+      .animal,
+    null,
+  )
   assert.throws(() =>
-    decorate(g, { action: 'place', slot: 'tree', item: 'fox' }),
+    decorate(old, { action: 'place', slot: 'animal', item: 'cat' }),
   )
 })
-test('purchase requires matching owner and finalized, unconsumed single unit', () => {
-  const valid = {
-    obfuscatedExternalAccountId: 'me',
-    purchaseState: 0,
-    consumptionState: 0,
-  }
-  checkOrder(valid, 'me')
-  for (const diff of [
-    { purchaseState: 2 },
-    { consumptionState: 1 },
-    { quantity: 2 },
-    { obfuscatedExternalAccountId: 'other' },
-  ])
-    assert.throws(() => checkOrder({ ...valid, ...diff }, 'me'))
-})
-test('daily leaves, concurrent opening, scenery, ownership, persistence and privacy', async () => {
+test('no currency, draws or purchases, scenery remains private and persists', async () => {
   const a = await signup('gardener'),
-    b = await signup('gardener2')
-  const args = { slot: 'animal', count: 0, leaves: 999 }
-  assert.ok((await api('credit', a, { receipt: 'badtoken' })).error)
-  assert.ok((await api('openBox', a, args)).error)
-  assert.equal((await send(a, '첫 문장')).forest.leaves, 0)
-  const { room } = await send(b, '반가워')
-  assert.ok((await api('openBox', a, args)).error)
-  await api('end', a, { room })
-  const pair = await Promise.all([
-    api('openBox', a, args),
-    api('openBox', a, args),
-  ])
-  assert.equal(pair.filter((x) => x.error).length, 1)
-  const { forest: g } = pair.find((x) => !x.error)
-  assert.equal(g.leaves, 0)
-  assert.equal(g.owned.length, 1)
-  assert.equal(g.wear.animal, g.owned[0])
-  assert.deepEqual((await api('state', b)).forest.owned, [])
-  assert.ok((await api('place', b, { slot: 'animal', item: g.owned[0] })).error)
-  await api('place', a, { slot: 'animal', item: null })
-  assert.equal((await api('state', a)).forest.wear.animal, null)
-  await api('place', a, { slot: 'animal', item: g.owned[0] })
-  await api('scenery', a, { time: 2, season: 1 })
+    b = await signup('visitor')
+  for (const action of ['openBox', 'credit', 'place'])
+    assert.ok(
+      (await api(action, a, { slot: 'animal', item: 'fox', count: 0 })).error,
+    )
+  assert.ok((await api('scenery', a, { time: 3, season: 0 })).error)
+  await api('scenery', a, { time: 1, season: 2 })
   const fresh = await api('login', '', { username: 'gardener', password })
   const { forest: s } = await api('state', fresh.key)
-  assert.deepEqual([s.time, s.season, s.wear.animal], [2, 1, g.owned[0]])
-  await delay(700)
-  await send(fresh.key, '또')
-  const chat = await send(b, '다시')
-  assert.equal(chat.forest.leaves, 1)
-  assert.equal((await api('state', fresh.key)).forest.leaves, 0)
-  await api('delete', fresh.key)
-  assert.deepEqual(
-    (await api('state', await signup('gardener'))).forest.owned,
-    [],
-  )
+  assert.deepEqual([s.time, s.season], [1, 2])
+  assert.equal((await api('state', b)).forest.time, -1)
+  assert.ok(!('leaves' in s) && !('playId' in s))
+  await send(fresh.key, '안녕')
+  const chat = await send(b, '반가워')
+  assert.equal(chat.forest.days, 1)
+  assert.ok(!('leaves' in chat.forest))
+  await api('end', b, { room: chat.room })
 })
 import { dayKST, grow, stage, milestones } from '../forest.mjs'
 test('KST, pauses, daily limit and stages', () => {

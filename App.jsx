@@ -1,11 +1,11 @@
-import { Forest, Scene, Drop, Sprout } from './Forest'
+import { useType } from './Type'
+import { Text, Glyph, TextInput } from './UI'
+import { Forest, Scene, Drop } from './Forest'
 import Welcome from './Welcome'
 import { Mark } from './Logo'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
-  Text,
-  TextInput,
   Pressable,
   KeyboardAvoidingView,
   ScrollView,
@@ -19,7 +19,7 @@ import { read, save, endpoint } from './session'
 const rules =
   '만 19세 이상 비공개 테스트입니다. 연락처 공유, 광고, 욕설과 성적 유도는 금지돼요. 실제 본인 인증은 제공되지 않으며 신고는 실시간 처리되지 않아요.'
 const privacy =
-  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수, 꾸미기 보유·배치 정보와 잎새 구매 기록을 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
+  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수, 풍경 설정과 기존 장식의 배치 정보을 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
 const row = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -43,6 +43,8 @@ async function post(key, action, params = {}) {
 }
 export default function App() {
   const [token, enter] = useState(null)
+  const loaded = useType()
+  if (!loaded) return null
   return (
     <SafeAreaProvider>
       {token ? (
@@ -163,7 +165,7 @@ function Took({ token, exit }) {
         lineHeight: Math.round(size * 1.53),
         textAlign: 'center',
         fontWeight: bold ? '700' : '400',
-        letterSpacing: -0.5,
+        letterSpacing: -0.3,
       }}
     >
       {value}
@@ -180,17 +182,12 @@ function Took({ token, exit }) {
         minHeight: 44,
         minWidth: 44,
         paddingHorizontal: primary ? 17 : 9,
-        borderRadius: 24,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
       })}
     >
-      {text(
-        label,
-        label === '↑' || name === '설정' || name === '테마 변경' ? 22 : 14,
-        primary ? 'white' : ink,
-        true,
-      )}
+      {text(label, 15, primary ? 'white' : ink, true)}
     </Pressable>
   )
   const logo = (width) => <Mark width={width} dark={dark} />
@@ -207,12 +204,12 @@ function Took({ token, exit }) {
       <View
         style={{
           ...row,
-          height: 56,
+          height: 54,
           borderRadius: 28,
           paddingLeft: 21,
-          paddingRight: 7,
+          paddingRight: 6,
           backgroundColor: paper,
-          borderColor: focused ? '#A8B591' : dark ? '#485146' : '#ffffff',
+          borderColor: focused ? '#A8B591' : dark ? '#485146' : '#E7EBE4',
           borderWidth: 1,
           boxShadow: focused
             ? '0px 6px 24px rgba(83,108,82,0.14)'
@@ -236,7 +233,7 @@ function Took({ token, exit }) {
             minWidth: 0,
             color: ink,
             fontSize: 16,
-            letterSpacing: -0.5,
+            letterSpacing: -0.3,
             padding: 0,
             height: 44,
             marginRight: 8,
@@ -246,6 +243,7 @@ function Took({ token, exit }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="보내기"
+          disabled={!ready}
           hitSlop={3}
           onPress={send}
           style={({ pressed }) => ({
@@ -255,28 +253,13 @@ function Took({ token, exit }) {
             alignItems: 'center',
             justifyContent: 'center',
             transform: [{ scale: pressed ? 0.92 : 1 }],
-            backgroundColor: ready ? (dark ? '#687F60' : '#30382F') : accent,
+            backgroundColor: ready ? '#41634A' : dark ? '#4C5D4D' : '#E7EFE5',
           })}
         >
-          <View
-            style={{
-              width: 2,
-              height: 17,
-              borderRadius: 1,
-              backgroundColor: 'white',
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              top: 13,
-              width: 11,
-              height: 11,
-              borderLeftWidth: 2,
-              borderTopWidth: 2,
-              borderColor: 'white',
-              transform: [{ rotate: '45deg' }],
-            }}
+          <Glyph
+            name="up"
+            color={ready || dark ? '#FFFFFF' : '#52715A'}
+            size={23}
           />
         </Pressable>
       </View>
@@ -423,9 +406,9 @@ function Took({ token, exit }) {
                 accessibilityRole="button"
                 accessibilityLabel="나의 숲"
                 onPress={openForest}
-                style={{ ...row, minHeight: 44, paddingHorizontal: 8, gap: 5 }}
+                style={{ ...row, minHeight: 44, paddingHorizontal: 10, gap: 5 }}
               >
-                <Sprout size={21} />
+                <Glyph name="leaf" color={ink} size={18} />
                 {text('나의 숲', 13, ink, true)}
               </Pressable>
             )}

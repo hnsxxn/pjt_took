@@ -1,11 +1,10 @@
+import { Text, Glyph, TextInput } from './UI'
 import React, { useEffect, useState } from 'react'
 import {
   AccessibilityInfo,
   AppState,
   View,
-  Text,
   Image,
-  TextInput,
   Pressable,
   ScrollView,
   KeyboardAvoidingView,
@@ -181,7 +180,9 @@ function Button({ label, press, plain = false, busy = false }) {
       style={({ pressed }) => ({
         ...center,
         minHeight: plain ? 44 : 53,
-        borderRadius: 27,
+        borderRadius: 18,
+        flexDirection: 'row',
+        gap: 7,
         backgroundColor: plain ? 'transparent' : green,
         opacity: pressed || busy ? 0.65 : 1,
       })}
@@ -195,6 +196,9 @@ function Button({ label, press, plain = false, busy = false }) {
       >
         {busy && !plain ? '잠시만요…' : label}
       </Text>
+      {!plain && !busy && ['다음', '시작하기'].includes(label) && (
+        <Glyph name="next" color="white" size={18} />
+      )}
     </Pressable>
   )
 }
@@ -218,9 +222,7 @@ function Check({ label, value, set }) {
           backgroundColor: value ? green : 'transparent',
         }}
       >
-        <Text style={{ color: 'white', fontSize: 14, fontWeight: '700' }}>
-          {value ? '✓' : ''}
-        </Text>
+        {value && <Glyph name="check" color="white" size={17} />}
       </View>
       <Text style={{ fontSize: 14, color: ink, flex: 1, lineHeight: 21 }}>
         {label}

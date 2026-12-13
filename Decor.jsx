@@ -173,17 +173,6 @@ export function Icon({ id, size = '100%' }) {
           <Path d="M54 54H74V74H54Z" fill="#FFED94" />
         </G>
       )}
-      {id === 'box' && (
-        <G>
-          <Path d="M12 41H88V91H12Z" fill="#C17843" />
-          <Path d="M7 23H93V47H7Z" fill="#EBB76A" />
-          <Path d="M44 23H56V91H44Z" fill="#FFE4A6" />
-          <Path
-            d="M50 23Q18 26 22 2Q45 2 50 23Q56 2 79 2Q80 26 50 23"
-            fill="#698654"
-          />
-        </G>
-      )}
     </Svg>
   )
 }
@@ -241,53 +230,5 @@ export function Details({ wear = {}, n, motion }) {
         </Animated.View>
       )}
     </>
-  )
-}
-export function Meadow({ motion }) {
-  return (
-    <Animated.View
-      style={{
-        position: 'absolute',
-        bottom: '-2%',
-        left: '-4%',
-        width: '108%',
-        height: '20%',
-        transform: [
-          { skewX: motion('-5deg', '7deg') },
-          { translateX: motion(-2, 2) },
-        ],
-      }}
-    >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 400 80"
-        preserveAspectRatio="none"
-      >
-        {Array.from({ length: 61 }, (_, i) => {
-          const x = i * 7,
-            y = 30 + ((i * 19) % 43)
-          return (
-            <G key={i} opacity={0.76}>
-              <Path
-                d={
-                  'M' + x + ' 82q-1 -13 -9 ' + (y - 82) + 'q11 15 9 ' + (82 - y)
-                }
-                fill={i % 2 ? '#7D964D' : '#466B48'}
-              />
-              {i % 4 === 0 && (
-                <Ellipse
-                  cx={x - 9}
-                  cy={y}
-                  rx={2.7}
-                  ry={3.2}
-                  fill={i % 3 ? '#FFF3CC' : '#EFB056'}
-                />
-              )}
-            </G>
-          )
-        })}
-      </Svg>
-    </Animated.View>
   )
 }

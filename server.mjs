@@ -1,5 +1,4 @@
-import { playId, verifyPlay } from './play.mjs'
-import { dayKST, grow, emptyGarden, decorate, packSize } from './forest.mjs'
+import { dayKST, grow, emptyGarden, decorate } from './forest.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -98,16 +97,7 @@ function water(u, t) {
 }
 function garden(u) {
   const raw = one('SELECT data FROM gardens WHERE uid=?', u)
-  const garden = raw ? JSON.parse(raw.data) : emptyGarden()
-  const paid = one(
-    'SELECT COALESCE(SUM(credits),0) AS amount FROM orders WHERE uid=?',
-    u,
-  ).amount
-  return {
-    ...garden,
-    leaves: forest(u).days + paid - garden.owned.length,
-    playId: playId(u),
-  }
+  return raw ? JSON.parse(raw.data) : emptyGarden()
 }
 function state(u) {
   const r = active(u),
@@ -134,7 +124,6 @@ function api(
     gift,
     slot,
     item,
-    count,
     time,
     season,
     body,
@@ -240,15 +229,10 @@ function api(
     return { expired: true }
   }
   if (!user.agreed) throw '성인 확인과 동의가 필요해요.'
-  if (['openBox', 'place', 'scenery'].includes(action)) {
+  if (['place', 'scenery'].includes(action)) {
     if (r || one('SELECT u FROM queue WHERE u=?', u))
       throw '대화를 마친 뒤 꾸며 주세요.'
-    const next = decorate(
-      garden(u),
-      { action, slot, item, count, time, season },
-      randomInt,
-    )
-    const { leaves, playId: unused, ...saved } = next
+    const saved = decorate(garden(u), { action, slot, item, time, season })
     run(
       'INSERT INTO gardens(uid,data) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data',
       u,
@@ -256,6 +240,7 @@ function api(
     )
     return state(u)
   }
+  if (action === 'openBox' || action === 'credit') throw '종료된 기능이에요.'
   if (action === 'cancel') {
     run('DELETE FROM queue WHERE u=?', u)
     return state(u)
@@ -378,6 +363,7 @@ createServer(async (req, res) => {
         )
     if (path === '/version') return res.end(String(globalThis.buildId))
     const files = {
+      '/type.woff2': ['fonts/PretendardVariable.woff2', 'font/woff2'],
       '/bundle.js': ['bundle.js', 'application/javascript'],
       '/rest.png': ['rest.png', 'image/png'],
     }
@@ -402,29 +388,8 @@ createServer(async (req, res) => {
     }
     const token = req.headers.authorization || ''
     const input = JSON.parse(raw)
-    let uid, digest
-    if (input.action === 'credit') {
-      const owner = () =>
-        one(
-          'SELECT users.id FROM users JOIN accounts ON uid=users.id WHERE token=? AND expires>? AND banned=0 AND agreed IS NOT NULL',
-          hash(token),
-          now(),
-        )?.id
-      uid = owner()
-      if (!uid || !playId(uid) || typeof input.receipt !== 'string')
-        throw '결제를 이용할 수 없어요.'
-      digest = hash(input.receipt)
-      if (!one('SELECT uid FROM orders WHERE digest=? AND uid=?', digest, uid))
-        await verifyPlay(input.receipt, uid)
-      if (owner() !== uid) throw '다시 로그인해 주세요.'
-    }
     db.exec('BEGIN IMMEDIATE')
-    if (uid) {
-      run('INSERT OR IGNORE INTO orders VALUES(?,?,?)', digest, uid, packSize)
-      if (one('SELECT uid FROM orders WHERE digest=?', digest).uid !== uid)
-        throw '이미 처리한 구매예요.'
-    }
-    const data = api(token, uid ? { action: 'state' } : input)
+    const data = api(token, input)
     db.exec('COMMIT')
     res.end(JSON.stringify(data))
   } catch (e) {

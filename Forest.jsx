@@ -1,10 +1,11 @@
-import { Details, Meadow } from './Decor'
+import { Text, Glyph } from './UI'
+import { Meadow } from './Meadow'
+import { Details } from './Decor'
 import { Garden } from './Garden'
-import { emptyGarden, decorate, packSize } from './forest.mjs'
+import { emptyGarden } from './forest.mjs'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   View,
-  Text,
   Image,
   Animated,
   AccessibilityInfo,
@@ -184,6 +185,7 @@ export function Scene({
   return (
     <View pointerEvents="none" style={{ ...fill, overflow: 'hidden' }}>
       <Image source={photos[period]} style={fill} resizeMode="stretch" />
+      <Meadow period={period} />
       {fade && (
         <Image
           source={dark ? require('./art/dark.png') : require('./art/cream.png')}
@@ -263,7 +265,7 @@ export function Scene({
         tree(50, 73, [0, 0, 0, 25, 37, 52, 52, 54, 58][n], 'main')
       )}
       <Details wear={data.wear} motion={motion} n={n} />
-      <Meadow motion={motion} />
+
       {Array.from({ length: data.flowers || 0 }, (_, i) => (
         <Bloom i={i} key={i} />
       ))}
@@ -292,11 +294,11 @@ export function Scene({
           key={'light' + i}
           style={{
             ...abs,
-            top: 53 + ((i * 17) % 34) + '%',
-            left: 6 + ((23 * i) % 91) + '%',
+            top: 51 + ((i * 13) % 37) + '%',
+            left: 6 + ((33 * i) % 89) + '%',
             backgroundColor: '#FFF3AE',
-            width: 5,
-            height: 5,
+            width: 3 + (i % 3),
+            height: 3 + (i % 3),
             borderRadius: 5,
             opacity: i % 2 ? motion(0.2, 1) : motion(1, 0.15),
             transform: [{ translateY: motion(0, -10 - i) }],
@@ -335,82 +337,128 @@ export function Drop() {
     </Animated.View>
   )
 }
-export function Forest({
-  data = { days: 0, flowers: 0 },
-  close,
-  run,
-  demo = false,
-  dark = false,
-}) {
-  const [preview, show] = useState(false),
-    [index, seek] = useState(5),
-    [time, light] = useState(demo ? 0 : -1),
-    [season, plant] = useState(demo ? 0 : -1)
-  const [sound, toggle] = useState(false),
-    [error, note] = useState(false)
-  const [sample, setSample] = useState(() => ({
+export function Forest({ data, close, run, demo = false, dark = false }) {
+  const [sample, set] = useState(() => ({
     ...emptyGarden(),
     days: 30,
     flowers: 3,
     time: 0,
     season: 0,
-    leaves: 3,
   }))
-  const garden = demo ? sample : { ...emptyGarden(), leaves: 0, ...data }
-  const [notice, inform] = useState('')
-  async function update(action, params) {
-    if (!demo) return run(action, params)
-    const next =
-      action === 'trial'
-        ? { ...sample, leaves: sample.leaves + packSize }
-        : decorate(sample, { action, ...params }, (n) =>
-            Math.floor(Math.random() * n),
-          )
-    setSample(next)
-    return { forest: next }
-  }
+  const garden = demo ? sample : data || emptyGarden()
+  const [preview, show] = useState(false),
+    [index, seek] = useState(5),
+    [time, light] = useState(garden.time),
+    [season, plant] = useState(garden.season)
+  const [sound, toggle] = useState(false),
+    [error, note] = useState('')
   const play = useBreeze()
-  const current = preview
-    ? { ...garden, days: milestones[index], flowers: index > 0 ? 3 : 0 }
-    : garden
-  const ink = dark ? '#FAF8EF' : green
-  const label = (t, size = 14, bold = false, color = ink) => (
+  const ink = dark ? '#FCFAF1' : '#304233',
+    muted = dark ? '#C8D4C5' : '#647365',
+    paper = dark ? '#354137' : '#FFF',
+    soft = dark ? '#2B322B' : '#E9EDE4'
+  const line = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  }
+  const label = (t, size = 15, strong = false, color = ink) => (
     <Text
       style={{
-        fontSize: size,
-        fontWeight: bold ? '700' : '400',
         color,
+        fontSize: size,
+        lineHeight: size * 1.5,
+        fontWeight: strong ? '600' : '400',
         textAlign: 'center',
-        lineHeight: size * 1.55,
       }}
     >
       {t}
     </Text>
   )
-  const btn = (name, fn, active = false, title = name) => (
+  const icon = (name, glyph, press, active = false) => (
+    <Pressable
+      accessibilityLabel={name}
+      accessibilityRole="button"
+      onPress={press}
+      style={({ pressed }) => ({
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: active ? green : paper,
+        opacity: pressed ? 0.65 : 1,
+      })}
+    >
+      <Glyph name={glyph} color={active ? 'white' : ink} />
+    </Pressable>
+  )
+  const button = (name, fn, primary = false) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
-      accessibilityState={{ selected: active }}
       onPress={fn}
       style={({ pressed }) => ({
-        minHeight: 44,
+        ...line,
+        gap: 8,
         justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        borderRadius: 24,
-        backgroundColor: active ? green : 'transparent',
-        opacity: pressed ? 0.6 : 1,
+        minHeight: primary ? 52 : 44,
+        borderRadius: 18,
+        backgroundColor: primary ? green : 'transparent',
+        alignSelf: 'stretch',
+        opacity: pressed ? 0.7 : 1,
       })}
     >
-      {label(title, 14, true, active ? 'white' : ink)}
+      {label(name, primary ? 16 : 14, true, primary ? 'white' : muted)}
+      {name === '숲 미리보기' && <Glyph name="next" color="white" size={16} />}
     </Pressable>
   )
-  const row = {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
+  const segment = (title, values, selected, change) => (
+    <View style={{ gap: 7, alignSelf: 'stretch' }}>
+      <Text style={{ fontSize: 14, color: muted, fontWeight: '600' }}>
+        {title}
+      </Text>
+      <View
+        style={{ ...line, backgroundColor: soft, borderRadius: 17, padding: 4 }}
+      >
+        {values.map(([key, name]) => (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            accessibilityLabel={name}
+            aria-pressed={key === selected}
+            accessibilityState={{ selected: key === selected }}
+            onPress={() => change(key)}
+            style={({ pressed }) => ({
+              flex: 1,
+              justifyContent: 'center',
+              minHeight: 44,
+              borderRadius: 14,
+              backgroundColor: selected === key ? paper : 'transparent',
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            {label(name, 14, key === selected, selected === key ? ink : muted)}
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  )
+  const days = preview ? milestones[index] : garden.days || 0
+  function cancel() {
+    show(false)
+    note('')
+    light(garden.time)
+    plant(garden.season)
+  }
+  async function save() {
+    if (demo) set({ ...garden, time, season })
+    else if (!(await run('scenery', { time, season }))) {
+      note('풍경을 저장하지 못했어요. 다시 시도해 주세요.')
+      return
+    }
+    note('')
+    show(false)
   }
   return (
     <SafeAreaView
@@ -418,145 +466,126 @@ export function Forest({
     >
       <ScrollView
         contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: 32,
           alignItems: 'center',
-          paddingHorizontal: 18,
-          paddingBottom: 28,
         }}
       >
         <View
           style={{
             width: '100%',
-            maxWidth: 430,
-            gap: 8,
+            maxWidth: 410,
             alignItems: 'center',
+            gap: preview ? 12 : 19,
           }}
         >
-          <View style={{ ...row, height: 60 }}>
-            {btn('뒤로', close, false, '‹  돌아가기')}
-            {label(preview ? '숲 미리보기' : '나의 숲', 17, true)}
-            {btn(
+          <View style={{ ...line, width: '100%', height: 66 }}>
+            {icon('뒤로', 'back', preview ? cancel : close)}
+            {label(preview ? '숲 미리보기' : '나의 숲', 18, true)}
+            {icon(
               sound ? '소리 끄기' : '소리 켜기',
+              sound ? 'sound' : 'muted',
               async () => {
                 try {
                   await play(!sound)
                   toggle(!sound)
-                  note(false)
+                  note('')
                 } catch {
-                  note(true)
+                  note('지금은 소리를 재생할 수 없어요.')
                 }
               },
               sound,
             )}
           </View>
-          {error && label('지금은 소리를 재생할 수 없어요.')}
           <View
             style={{
               width: '100%',
-              maxWidth: 345,
-              aspectRatio: 1,
+              aspectRatio: preview ? 1.32 : 1,
               overflow: 'hidden',
-              borderRadius: 32,
+              borderRadius: 29,
             }}
           >
-            <Scene
-              data={current}
-              dark={dark}
-              time={preview ? time : garden.time}
-              season={preview ? season : garden.season}
-            />
-          </View>
-          {preview ? (
-            <View style={row}>
-              {btn('이전 단계', () => seek((index + 8) % 9), false, '〈')}
-              <View>
-                {label(names[index], 19, true)}
-                {label(
-                  current.days ? current.days + '일째 모습' : '처음의 모습',
-                  13,
-                )}
-              </View>
-              {btn('다음 단계', () => seek((index + 1) % 9), false, '〉')}
+            <View
+              style={{
+                width: '100%',
+                aspectRatio: 1,
+                position: 'absolute',
+                bottom: preview ? '-8%' : 0,
+              }}
+            >
+              <Scene
+                data={
+                  preview ? { ...garden, days, flowers: days ? 3 : 0 } : garden
+                }
+                time={preview ? time : garden.time}
+                season={preview ? season : garden.season}
+                dark={dark}
+              />
             </View>
+          </View>
+          {!!error && label(error, 14, false, muted)}
+          {preview ? (
+            <>
+              <View style={{ ...line, width: '100%' }}>
+                {icon('이전 단계', 'back', () => seek((index + 8) % 9))}
+                <View>
+                  {label(names[index], 18, true)}
+                  {label(
+                    days ? days + '일째 모습' : '처음의 모습',
+                    13,
+                    false,
+                    muted,
+                  )}
+                </View>
+                {icon('다음 단계', 'next', () => seek((index + 1) % 9))}
+              </View>
+              {segment(
+                '시간대',
+                [
+                  [-1, '자동'],
+                  [0, '낮'],
+                  [1, '노을'],
+                  [2, '밤'],
+                ],
+                time,
+                light,
+              )}
+              {segment(
+                '계절',
+                [
+                  [-1, '자동'],
+                  [1, '봄'],
+                  [0, '여름'],
+                  [2, '가을'],
+                  [3, '겨울'],
+                ],
+                season,
+                plant,
+              )}
+              {label('시간대와 계절만 바뀌어요.', 13, false, muted)}
+              {button('이 풍경 적용하기', save, true)}
+              {button('내 숲으로', cancel)}
+            </>
           ) : (
             <>
-              <View style={row}>
-                {label(names[stage(garden.days)], 18, true)}
-                {btn(
-                  '숲 미리보기',
-                  () => {
-                    plant(garden.season)
-                    light(garden.time)
-                    show(true)
-                  },
+              <View style={{ gap: 7, paddingTop: 9 }}>
+                {label(names[stage(days)], 22, true)}
+                {label(
+                  demo
+                    ? '체험용 숲이에요. 자유롭게 풍경을 바꿔 보세요.'
+                    : garden.flowers
+                      ? '누군가 남긴 고마움이 꽃으로 피었어요.'
+                      : days
+                        ? '함께 이야기한 날이 ' + days + '일 쌓였어요.'
+                        : '첫 대화를 나누면 새싹이 돋아요.',
+                  15,
                   false,
+                  muted,
                 )}
               </View>
-              {label(
-                demo
-                  ? '체험용 숲 · 결제와 계정 저장 없이 꾸며 보세요.'
-                  : garden.flowers
-                    ? '누군가 남긴 고마움이 꽃으로 피었어요.'
-                    : garden.days
-                      ? '함께 이야기한 날 ' +
-                        garden.days +
-                        '일 · 하루 첫 대화에 잎새 1개'
-                      : '첫 대화를 나누면 새싹이 돋고 잎새 1개를 받아요.',
-                13,
-              )}
+              {button('숲 미리보기', () => show(true), true)}
+              <Garden garden={garden} dark={dark} run={run} />
             </>
-          )}
-          {preview && (
-            <>
-              <View
-                style={{
-                  ...row,
-                  backgroundColor: dark ? '#374037' : '#E7ECE1',
-                  borderRadius: 30,
-                }}
-              >
-                {['아침', '노을', '밤'].map((name, i) => (
-                  <React.Fragment key={i}>
-                    {btn(name, () => light(i), time === i)}
-                  </React.Fragment>
-                ))}
-              </View>
-              <View style={row}>
-                {['봄', '여름', '가을', '겨울'].map((name, i) => (
-                  <React.Fragment key={i}>
-                    {btn(
-                      name,
-                      () => plant([1, 0, 2, 3][i]),
-                      season === [1, 0, 2, 3][i],
-                    )}
-                  </React.Fragment>
-                ))}
-              </View>
-              {btn(
-                '이 풍경 적용하기',
-                async () => {
-                  if (await update('scenery', { time, season })) {
-                    show(false)
-                    inform('')
-                  } else inform('저장에 실패했어요.')
-                },
-                true,
-              )}
-              {btn('자동 시간 · 계절', () => {
-                light(-1)
-                plant(-1)
-              })}
-              {label('성장 일수와 예시 꽃은 저장되지 않아요.', 12)}
-              {btn('내 숲으로', () => {
-                show(false)
-                inform('')
-                light(-1)
-                plant(-1)
-              })}
-            </>
-          )}
-          {!!notice && label(notice, 13)}
-          {!preview && (
-            <Garden garden={garden} dark={dark} demo={demo} run={update} />
           )}
         </View>
       </ScrollView>
