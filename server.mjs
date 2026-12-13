@@ -28,11 +28,37 @@ CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY,a,b,started,ended);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,r,u,body,t,k,UNIQUE(u,k));
 CREATE TABLE IF NOT EXISTS blocks(u,v,UNIQUE(u,v));
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY,u,v,reason,evidence,t,status DEFAULT '접수');
+CREATE TABLE IF NOT EXISTS pilot(id INTEGER PRIMARY KEY CHECK(id=1),start INTEGER,stop INTEGER,requests INTEGER,waits TEXT);
 CREATE TABLE IF NOT EXISTS audit(t,action,target);`)
+// Upgrade existing private test databases without dropping queued messages.
+if (!all('PRAGMA table_info(queue)').some((c) => c.name === 'clientKey'))
+  db.exec('ALTER TABLE queue ADD COLUMN clientKey TEXT')
 const now = () => Date.now(),
   hash = (t) => createHash('sha256').update(t).digest('hex')
+const pilotMode = process.env.TOOK_PILOT === '1'
+const pilot = () => one('SELECT * FROM pilot WHERE id=1')
+function stats() {
+  const session = pilot()
+  if (!session) return { open: false }
+  const samples = JSON.parse(session.waits).sort((a, b) => a - b)
+  const n = samples.length
+  const median = n ? (samples[n / 2 - 1] + samples[n / 2]) / 2000 : null
+  return {
+    open: session.stop > now(),
+    requests: session.requests,
+    connected: n,
+    rooms: n / 2,
+    medianSeconds: median,
+    p90Seconds: n ? samples[Math.ceil(0.9 * n) - 1] / 1000 : null,
+    waiting: one('SELECT COUNT(*) AS n FROM queue').n,
+  }
+}
 function clean() {
   const t = now()
+  if (pilotMode) {
+    run('DELETE FROM pilot WHERE stop<?', t - 86400000)
+    if (!(pilot()?.stop > t)) run('DELETE FROM queue')
+  }
   run(
     'DELETE FROM queue WHERE u IN (SELECT id FROM users WHERE seen<?)',
     t - 45000,
@@ -54,6 +80,29 @@ if (process.argv[2]) {
   const [action, n] = process.argv.slice(2),
     id = Number(n)
   clean()
+  if (['pilot-open', 'pilot-close', 'pilot-stats'].includes(action)) {
+    if (!pilotMode) throw Error('Set TOOK_PILOT=1 on both CLI and server.')
+    db.exec('BEGIN IMMEDIATE')
+    if (action === 'pilot-open') {
+      if (!Number.isInteger(id) || id < 1 || id > 120 || pilot()?.stop > now())
+        throw Error(
+          'Close the previous session first. Duration must be 1–120 minutes.',
+        )
+      run('DELETE FROM queue')
+      run(
+        "INSERT OR REPLACE INTO pilot VALUES(1,?,?,0,'[]')",
+        now(),
+        now() + id * 60000,
+      )
+    }
+    if (action === 'pilot-close') {
+      run('UPDATE pilot SET stop=MIN(stop,?)', now())
+      run('DELETE FROM queue')
+    }
+    console.log(JSON.stringify(stats()))
+    db.exec('COMMIT')
+    process.exit()
+  }
   if (action === 'reports') console.table(all('SELECT * FROM reports'))
   else if (action === 'audit') console.table(all('SELECT * FROM audit'))
   else if (['ban', 'restore'].includes(action) && Number.isSafeInteger(id)) {
@@ -110,7 +159,8 @@ function state(u) {
     messages:
       r &&
       all(
-        'SELECT id,u=? AS mine,body,t FROM messages WHERE r=? ORDER BY id',
+        'SELECT id,u=? AS mine,body,t,CASE WHEN u=? THEN k END AS clientKey FROM messages WHERE r=? ORDER BY id',
+        u,
         u,
         r.id,
       ),
@@ -201,6 +251,7 @@ function api(
   const u = user.id,
     t = now(),
     r = active(u)
+  if (pilotMode && !(pilot()?.stop > t)) run('DELETE FROM queue')
   run('UPDATE users SET seen=? WHERE id=?', t, u)
   if (action === 'state') return state(u)
   if (action === 'agree') {
@@ -250,6 +301,7 @@ function api(
       typeof body !== 'string' ||
       !body.trim() ||
       typeof k !== 'string' ||
+      !k.length ||
       k.length > 80
     )
       throw '내용을 입력해 주세요.'
@@ -261,10 +313,13 @@ function api(
     )
       throw '연락처, 주소, 링크, 욕설 등은 보내지 말아 주세요.'
     if (one('SELECT id FROM messages WHERE u=? AND k=?', u, k)) return state(u)
+    if (!room && (r || one('SELECT u FROM queue WHERE u=?', u))) return state(u)
+    if (pilotMode && !room && !(pilot()?.stop > t))
+      throw '지금은 매칭 시간이 아니에요. 안내받은 시간에 다시 만나요.'
     if (t - user.last < 650) throw '조금만 천천히 보내 주세요.'
     run('UPDATE users SET last=? WHERE id=?', t, u)
     if (!room) {
-      if (r || one('SELECT u FROM queue WHERE u=?', u)) return state(u)
+      if (pilotMode) run('UPDATE pilot SET requests=requests+1')
       const pool = all(
         `SELECT q.* FROM queue q JOIN users x ON x.id=q.u WHERE q.u<>? AND x.seen>? AND x.banned=0 AND NOT EXISTS(SELECT 1 FROM blocks WHERE (u=? AND v=q.u) OR (u=q.u AND v=?)) ORDER BY q.t LIMIT 5`,
         u,
@@ -272,9 +327,25 @@ function api(
         u,
         u,
       )
-      if (!pool.length) run('INSERT INTO queue VALUES(?,?,?)', u, body, t)
+      if (!pool.length)
+        run(
+          'INSERT INTO queue(u,body,t,clientKey) VALUES(?,?,?,?)',
+          u,
+          body,
+          t,
+          k,
+        )
       else {
         const q = pool[randomInt(pool.length)]
+        if (pilotMode)
+          run(
+            'UPDATE pilot SET waits=?',
+            JSON.stringify([
+              ...JSON.parse(pilot().waits),
+              Math.max(0, t - q.t),
+              0,
+            ]),
+          )
         water(u, t)
         water(q.u, t)
         const rid = run(
@@ -285,11 +356,12 @@ function api(
         ).lastInsertRowid
         run('DELETE FROM queue WHERE u=?', q.u)
         run(
-          'INSERT INTO messages(r,u,body,t,k) VALUES(?,?,?,?,NULL),(?,?,?,?,?)',
+          'INSERT INTO messages(r,u,body,t,k) VALUES(?,?,?,?,?),(?,?,?,?,?)',
           rid,
           q.u,
           q.body,
           t,
+          q.clientKey,
           rid,
           u,
           body,

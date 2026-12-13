@@ -179,10 +179,10 @@ function Button({ label, press, plain = false, busy = false }) {
       onPress={press}
       style={({ pressed }) => ({
         ...center,
-        minHeight: plain ? 44 : 53,
+        minHeight: plain ? 44 : 52,
         borderRadius: 18,
         flexDirection: 'row',
-        gap: 7,
+        gap: 6,
         backgroundColor: plain ? 'transparent' : green,
         opacity: pressed || busy ? 0.65 : 1,
       })}
@@ -197,7 +197,9 @@ function Button({ label, press, plain = false, busy = false }) {
         {busy && !plain ? '잠시만요…' : label}
       </Text>
       {!plain && !busy && ['다음', '시작하기'].includes(label) && (
-        <Glyph name="next" color="white" size={18} />
+        <View style={{ position: 'absolute', right: 20 }}>
+          <Glyph name="next" color="white" size={20} />
+        </View>
       )}
     </Pressable>
   )
@@ -380,7 +382,7 @@ export default function Welcome({ post, enter, initial, privacy, rules }) {
                     style={{
                       ...row,
                       justifyContent: 'center',
-                      gap: 7,
+                      gap: 6,
                       paddingBottom: 26,
                     }}
                   >

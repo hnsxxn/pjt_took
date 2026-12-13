@@ -34,6 +34,28 @@ before(async () => {
     '/api'
 })
 after(() => child?.kill())
+test('edit removes the first draft, retries are idempotent and keys stay private', async () => {
+  const a = await signup('brook'),
+    b = await signup('vale')
+  const first = randomUUID(),
+    revised = randomUUID()
+  assert.ok((await send(a, '초안', undefined, first)).wait)
+  assert.ok((await send(a, '초안', undefined, first)).wait)
+  assert.ok(!(await api('cancel', a)).wait)
+  await delay(700)
+  await send(a, '고친 문장', undefined, revised)
+  const chat = await send(b, '인사')
+  assert.deepEqual(
+    chat.messages.map((m) => m.body),
+    ['고친 문장', '인사'],
+  )
+  assert.equal(chat.messages[0].clientKey, null)
+  assert.equal((await api('cancel', a)).room, chat.room)
+  assert.equal((await api('state', a)).messages[0].clientKey, revised)
+  await api('end', b, { room: chat.room })
+  await delay(700)
+  assert.ok(!(await send(a, '고친 문장', undefined, revised)).wait)
+})
 import { decorate, emptyGarden } from '../forest.mjs'
 test('previously owned decorations can still be placed and removed', () => {
   const old = { ...emptyGarden(), owned: ['fox'] }

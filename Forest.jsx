@@ -1,3 +1,4 @@
+import { Sponsor } from './Sponsor'
 import { Text, Glyph } from './UI'
 import { Meadow } from './Meadow'
 import { Details } from './Decor'
@@ -410,7 +411,11 @@ export function Forest({ data, close, run, demo = false, dark = false }) {
       })}
     >
       {label(name, primary ? 16 : 14, true, primary ? 'white' : muted)}
-      {name === '숲 미리보기' && <Glyph name="next" color="white" size={16} />}
+      {name === '숲 미리보기' && (
+        <View style={{ position: 'absolute', right: 20 }}>
+          <Glyph name="next" color="white" size={20} />
+        </View>
+      )}
     </Pressable>
   )
   const segment = (title, values, selected, change) => (
@@ -585,6 +590,7 @@ export function Forest({ data, close, run, demo = false, dark = false }) {
               </View>
               {button('숲 미리보기', () => show(true), true)}
               <Garden garden={garden} dark={dark} run={run} />
+              <Sponsor demo={demo} dark={dark} />
             </>
           )}
         </View>

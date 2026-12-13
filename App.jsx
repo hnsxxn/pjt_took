@@ -19,7 +19,7 @@ import { read, save, endpoint } from './session'
 const rules =
   '만 19세 이상 비공개 테스트입니다. 연락처 공유, 광고, 욕설과 성적 유도는 금지돼요. 실제 본인 인증은 제공되지 않으며 신고는 실시간 처리되지 않아요.'
 const privacy =
-  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수, 풍경 설정과 기존 장식의 배치 정보을 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
+  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수, 풍경 설정과 기존 장식의 배치 정보를 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
 const row = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -70,10 +70,12 @@ function Took({ token, exit }) {
     [panel, show] = useState(''),
     [error, notify] = useState(''),
     [reason, explain] = useState(''),
+    [sending, setSending] = useState(false),
     [extended, extend] = useState(0)
   const active = useRef(false),
     seq = useRef(0),
     poll = useRef(false),
+    pending = useRef(null),
     log = useRef(),
     last = useRef({}),
     mid = useRef(),
@@ -114,7 +116,22 @@ function Took({ token, exit }) {
         note(data.error)
         return
       }
-      if (action === 'send') write((text) => (text === params.body ? '' : text))
+      if (
+        action === 'send' ||
+        (check &&
+          pending.current &&
+          (data.wait ||
+            data.room !== pending.current.room ||
+            data.messages?.some((m) => m.clientKey === pending.current.k)))
+      ) {
+        const sent = pending.current?.body
+        pending.current = null
+        write((text) => (text === sent ? '' : text))
+      }
+      if (last.current.wait && !data.wait && !data.room && action === 'state') {
+        write(last.current.wait.body)
+        note('대기가 끝나 첫 문장을 돌려놓았어요.')
+      }
       if (action === 'report') note('신고를 접수했어요.')
       if (last.current.room !== data.room) {
         if (last.current.room && !data.expired)
@@ -152,10 +169,23 @@ function Took({ token, exit }) {
   }, [])
   function send() {
     if (!draft.trim()) return note('한 글자 이상 적어 주세요.')
-    submit()
+    if (active.current || sending) return
+    if (pending.current?.body !== draft || pending.current?.room !== s.room) {
+      pending.current = {
+        body: draft,
+        k: Date.now() + '-' + Math.random(),
+        room: s.room,
+      }
+    }
+    setSending(true)
+    run('send', pending.current).finally(() => setSending(false))
   }
-  function submit() {
-    run('send', { body: draft, k: Date.now() + '-' + Math.random() })
+  async function editFirst() {
+    const result = await run('cancel')
+    if (result && !result.room && !result.wait) {
+      pending.current = null
+      write(w.body)
+    }
   }
   const text = (value, size = 14, color = sub, bold = false) => (
     <Text
@@ -191,7 +221,7 @@ function Took({ token, exit }) {
     </Pressable>
   )
   const logo = (width) => <Mark width={width} dark={dark} />
-  const ready = !!draft.trim()
+  const ready = !!draft.trim() && !sending && !!s.agreed
   const form = (
     <View
       style={{
@@ -204,10 +234,10 @@ function Took({ token, exit }) {
       <View
         style={{
           ...row,
-          height: 54,
+          height: 56,
           borderRadius: 28,
           paddingLeft: 21,
-          paddingRight: 6,
+          paddingRight: 5,
           backgroundColor: paper,
           borderColor: focused ? '#A8B591' : dark ? '#485146' : '#E7EBE4',
           borderWidth: 1,
@@ -244,12 +274,12 @@ function Took({ token, exit }) {
           accessibilityRole="button"
           accessibilityLabel="보내기"
           disabled={!ready}
-          hitSlop={3}
+          accessibilityState={{ disabled: !ready, busy: sending }}
           onPress={send}
           style={({ pressed }) => ({
-            height: 40,
-            width: 40,
-            borderRadius: 20,
+            height: 44,
+            width: 44,
+            borderRadius: 22,
             alignItems: 'center',
             justifyContent: 'center',
             transform: [{ scale: pressed ? 0.92 : 1 }],
@@ -259,7 +289,7 @@ function Took({ token, exit }) {
           <Glyph
             name="up"
             color={ready || dark ? '#FFFFFF' : '#52715A'}
-            size={23}
+            size={24}
           />
         </Pressable>
       </View>
@@ -422,9 +452,9 @@ function Took({ token, exit }) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 3,
-                width: 38,
-                height: 38,
-                borderRadius: 19,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: 'transparent',
                 opacity: pressed ? 0.6 : 1,
               })}
@@ -433,8 +463,8 @@ function Took({ token, exit }) {
                 <View
                   key={i}
                   style={{
-                    width: 3.5,
-                    height: 3.5,
+                    width: 4,
+                    height: 4,
                     borderRadius: 2,
                     backgroundColor: ink,
                   }}
@@ -446,7 +476,7 @@ function Took({ token, exit }) {
         {chat ? (
           <>
             <View style={row}>
-              {text('오늘 만난 누군가', 16, ink, true)}
+              {text('오늘의 대화', 16, ink, true)}
               {btn('차단', () => show('차단할까요?'))}
               {btn('대화 종료', () => show('대화를 마칠까요?'))}
             </View>
@@ -511,18 +541,29 @@ function Took({ token, exit }) {
           >
             <Drop />
             {text('누군가를 찾고 있어요', 20, ink, true)}
-            {w.seconds >= 30 && text(w.seconds + '초째 기다리는 중이에요.')}
+            {text(
+              Math.floor(w.seconds / 60) +
+                '분 ' +
+                (w.seconds % 60) +
+                '초 · 연결 전에는 글이 공개되지 않아요.',
+              13,
+            )}
+            {w.seconds >= 30 &&
+              text('잠시 자리를 비우려면 대기를 취소해 주세요.', 13)}
             <View style={{ padding: 16 }}>{text(w.body, 16, ink)}</View>
             {w.seconds - extended >= 90 &&
               btn('더 기다리기', () => extend(w.seconds), true)}
-            {btn('기다리기 취소', () => run('cancel'))}
+            <View style={{ ...row, justifyContent: 'center', gap: 12 }}>
+              {btn('문장 수정', editFirst, true)}
+              {btn('기다리기 취소', () => run('cancel'))}
+            </View>
           </ScrollView>
         ) : (
           <View
             style={{
               flex: 1,
               justifyContent: 'center',
-              paddingBottom: focused ? 64 : '18%',
+              paddingBottom: 64,
             }}
           >
             {form}
