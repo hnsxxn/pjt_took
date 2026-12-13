@@ -20,7 +20,7 @@ export function Mark({ width, dark, t = 1, sprout = false }) {
     release = ease(t, 0.49, 0.58)
   const back = ease(t, 0.55, 0.93),
     bow = lower - ease(t, 0.52, 0.7)
-  const x = 68 + 65 * carry - 111 * back
+  const x = 68 + 75 * carry - 121 * back
   const y =
     27 + 6 * bow - 2 * Math.sin(carry * Math.PI) - 3 * Math.sin(back * Math.PI)
   const reach = ease(t, 0.57, 0.68)
@@ -32,7 +32,7 @@ export function Mark({ width, dark, t = 1, sprout = false }) {
     2 * Math.sin(carry * Math.PI) -
     3 * Math.sin(back * Math.PI)
   // The palm supports the dot until it slips sideways. Only the last 3 units are free.
-  const dotX = 88 + 65 * carry + 5 * lower + 2 * release
+  const dotX = 88 + 75 * carry + 5 * lower + 2 * release
   const dotY = 18 + 28 * lower + 3 * release - 2 * Math.sin(carry * Math.PI)
   const press = ease(t, 0.54, 0.58) - ease(t, 0.58, 0.68)
   const lean = 3 * (carry - back) + 4 * bow
@@ -40,9 +40,9 @@ export function Mark({ width, dark, t = 1, sprout = false }) {
     <View
       accessible
       accessibilityLabel="took."
-      style={{ alignSelf: 'center', width, height: (width * 66) / 170 }}
+      style={{ alignSelf: 'center', width, height: (width * 66) / 184 }}
     >
-      <Svg width={width} height={(width * 66) / 170} viewBox="0 0 170 66">
+      <Svg width={width} height={(width * 66) / 184} viewBox="0 0 184 66">
         {letters.map((d, i) => {
           const start = [0.83, 0.75, 0.66][i],
             reveal = ease(t, start, start + 0.16)
@@ -76,14 +76,14 @@ export function Mark({ width, dark, t = 1, sprout = false }) {
         </G>
         <Circle cx={x + 1 + lean} cy={y - 13} r={7.4} fill={gold} />
         {sprout && (
-          <G transform={'translate(160 47) scale(' + ease(t, 0.7, 1) + ')'}>
+          <G transform={'translate(170 47) scale(' + ease(t, 0.7, 1) + ')'}>
             <Path
               d="M0 0 Q-4 -14 2 -20"
               stroke={ink}
               strokeWidth={2.1}
               fill="none"
             />
-            <Path d="M0 -10Q-13 -10 -14 -22Q-1 -21 0 -10" fill="#638657" />
+            <Path d="M0 -10Q-11 -10 -11 -21Q-1 -20 0 -10" fill="#638657" />
             <Path d="M0 -16Q0 -28 10 -29Q11 -18 0 -16" fill="#A4BD72" />
           </G>
         )}

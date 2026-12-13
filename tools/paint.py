@@ -41,8 +41,6 @@ for mode,pal in enumerate([
  for x,y in [(0,428),(380,620),(1480,290),(1350,701)]:
   for _ in range(36):
    a=u(-220,220);oval(x+a,y+u(-16,16),u(70,180),u(6,37),mix(mix(top,light,y/920),sun,.13 if mode==2 else .45))
- for x,y,k in [(510,554,1),(430,498,.65),(570,478,.48)]:
-  for s in (-1,1):d.arc((x+min(s,0)*58*k,y-16*k,x+max(s,0)*58*k,y+30*k),192,344,colors[-1],4)
  for i,c in enumerate(colors):
   h=0
   for x in range(0,1600,2):

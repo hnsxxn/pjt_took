@@ -2,7 +2,7 @@
 
 각자 첫 문장을 보내면 두 사람이 서로의 글을 동시에 읽고 하루를 나누는 1:1 대화 앱입니다.
 
-**2026-12-13 · v0.4.0 · 내부 개발판**
+**2026-12-13 · v0.5.0 · 내부 개발판**
 React Native와 Expo가 앱의 기준 소스입니다. 브라우저는 같은 화면과 동작을 검토하는 개발 도구입니다. 실제 성인 확인과 운영 안전장치가 준비될 때까지 실사용자 모집과 공개 배포를 보류합니다.
 
 | 필요할 때 | 문서 |
@@ -13,7 +13,7 @@ React Native와 Expo가 앱의 기준 소스입니다. 브라우저는 같은 �
 | 미성년자 보호·개인정보·신고 처리 | [안전 운영 계획](docs/03-safety.md) |
 | 12주 간트·의존 관계·책임 | [출시 일정](docs/04-roadmap.md) |
 | 1인 개발 비용·소액 상품 손익 | [사업 계획](docs/05-business.md) · [계산 가능한 Excel](docs/Took-Plan.xlsx) |
-| 성장·꽃 선물·풍경 상품 | [나의 숲 명세](docs/09-forest.md) |
+| 성장·꽃 선물·꾸미기 상자 | [나의 숲 명세](docs/09-forest.md) |
 | 기기 검증·심사·배포와 복구 | [QA 및 출시 절차](docs/06-release.md) |
 | 정책 근거와 미확정 항목 | [공식 출처](docs/07-sources.md) |
 
@@ -30,7 +30,7 @@ npm test
 npm run web
 ~~~
 
-[기본 화면](http://localhost:3000) · [첫 소개 다시 보기](http://localhost:3000/?embedded&intro) · [두 계정 비교](http://localhost:3000/?pair) · [숲 미리보기](http://localhost:3000/?embedded&forest)
+[기본 화면](http://localhost:3000) · [첫 소개 다시 보기](http://localhost:3000/?embedded&intro) · [두 계정 비교](http://localhost:3000/?pair) · [숲 꾸미기 체험](http://localhost:3000/?embedded&forest)
 
 PC에서 A·B에 서로 다른 테스트 아이디를 만들고 양쪽에 가상의 첫 문장을 보냅니다. 실제 연락처나 다른 곳에서 사용하는 비밀번호를 넣지 마세요. 로컬 DB는 첫 실행 시 생성됩니다. 임시 검증은 macOS/Linux에서 DB=:memory: npm run web 으로 실행합니다.
 

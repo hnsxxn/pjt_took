@@ -1,4 +1,5 @@
-import { dayKST, grow } from './forest.mjs'
+import { playId, verifyPlay } from './play.mjs'
+import { dayKST, grow, emptyGarden, decorate, packSize } from './forest.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -20,6 +21,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,token TEXT UNIQ
 CREATE TABLE IF NOT EXISTS accounts(uid INTEGER PRIMARY KEY, handle TEXT UNIQUE, salt TEXT, digest BLOB, expires INTEGER);
 CREATE TABLE IF NOT EXISTS closets(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS forests(uid INTEGER PRIMARY KEY,days INTEGER DEFAULT 0,last INTEGER,flowers INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS gardens(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS orders(digest TEXT PRIMARY KEY,uid INTEGER,credits INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS order_user ON orders(uid);
 CREATE TABLE IF NOT EXISTS queue(u PRIMARY KEY,body,t);
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY,a,b,started,ended);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,r,u,body,t,k,UNIQUE(u,k));
@@ -92,11 +96,24 @@ function water(u, t) {
       next.last,
     )
 }
+function garden(u) {
+  const raw = one('SELECT data FROM gardens WHERE uid=?', u)
+  const garden = raw ? JSON.parse(raw.data) : emptyGarden()
+  const paid = one(
+    'SELECT COALESCE(SUM(credits),0) AS amount FROM orders WHERE uid=?',
+    u,
+  ).amount
+  return {
+    ...garden,
+    leaves: forest(u).days + paid - garden.owned.length,
+    playId: playId(u),
+  }
+}
 function state(u) {
   const r = active(u),
     q = one('SELECT * FROM queue WHERE u=?', u)
   return {
-    forest: forest(u),
+    forest: { ...forest(u), ...garden(u) },
     agreed: !!one('SELECT agreed FROM users WHERE id=?', u).agreed,
     room: r?.id,
     wait: q && { body: q.body, seconds: Math.floor((now() - q.t) / 1000) },
@@ -115,6 +132,11 @@ function api(
   {
     action,
     gift,
+    slot,
+    item,
+    count,
+    time,
+    season,
     body,
     k,
     room,
@@ -203,6 +225,8 @@ function api(
     return { expired: true }
   }
   if (action === 'delete') {
+    run('DELETE FROM gardens WHERE uid=?', u)
+    run('UPDATE orders SET uid=NULL WHERE uid=?', u)
     run('DELETE FROM forests WHERE uid=?', u)
     run('DELETE FROM closets WHERE uid=?', u)
     run('DELETE FROM accounts WHERE uid=?', u)
@@ -216,6 +240,22 @@ function api(
     return { expired: true }
   }
   if (!user.agreed) throw '성인 확인과 동의가 필요해요.'
+  if (['openBox', 'place', 'scenery'].includes(action)) {
+    if (r || one('SELECT u FROM queue WHERE u=?', u))
+      throw '대화를 마친 뒤 꾸며 주세요.'
+    const next = decorate(
+      garden(u),
+      { action, slot, item, count, time, season },
+      randomInt,
+    )
+    const { leaves, playId: unused, ...saved } = next
+    run(
+      'INSERT INTO gardens(uid,data) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data',
+      u,
+      JSON.stringify(saved),
+    )
+    return state(u)
+  }
   if (action === 'cancel') {
     run('DELETE FROM queue WHERE u=?', u)
     return state(u)
@@ -360,8 +400,31 @@ createServer(async (req, res) => {
       raw += chunk
       if (Buffer.byteLength(raw) > 8 * 1024 * 1024) throw '너무 긴 요청'
     }
+    const token = req.headers.authorization || ''
+    const input = JSON.parse(raw)
+    let uid, digest
+    if (input.action === 'credit') {
+      const owner = () =>
+        one(
+          'SELECT users.id FROM users JOIN accounts ON uid=users.id WHERE token=? AND expires>? AND banned=0 AND agreed IS NOT NULL',
+          hash(token),
+          now(),
+        )?.id
+      uid = owner()
+      if (!uid || !playId(uid) || typeof input.receipt !== 'string')
+        throw '결제를 이용할 수 없어요.'
+      digest = hash(input.receipt)
+      if (!one('SELECT uid FROM orders WHERE digest=? AND uid=?', digest, uid))
+        await verifyPlay(input.receipt, uid)
+      if (owner() !== uid) throw '다시 로그인해 주세요.'
+    }
     db.exec('BEGIN IMMEDIATE')
-    const data = api(req.headers.authorization || '', JSON.parse(raw))
+    if (uid) {
+      run('INSERT OR IGNORE INTO orders VALUES(?,?,?)', digest, uid, packSize)
+      if (one('SELECT uid FROM orders WHERE digest=?', digest).uid !== uid)
+        throw '이미 처리한 구매예요.'
+    }
+    const data = api(token, uid ? { action: 'state' } : input)
     db.exec('COMMIT')
     res.end(JSON.stringify(data))
   } catch (e) {

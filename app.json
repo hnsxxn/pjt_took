@@ -2,7 +2,7 @@
   "expo": {
     "name": "took.",
     "slug": "took-mobile",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./rest.png",
     "android": {
@@ -12,6 +12,7 @@
     "ios": { "bundleIdentifier": "kr.took.mobile.preview" },
     "plugins": [
       "expo-secure-store",
+      "expo-iap",
       [
         "expo-audio",
         { "microphonePermission": false, "recordAudioAndroid": false }

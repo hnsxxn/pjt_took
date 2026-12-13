@@ -5,7 +5,6 @@ import React, { useState, useEffect, useRef } from 'react'
 import {
   View,
   Text,
-  Image,
   TextInput,
   Pressable,
   KeyboardAvoidingView,
@@ -20,7 +19,7 @@ import { read, save, endpoint } from './session'
 const rules =
   '만 19세 이상 비공개 테스트입니다. 연락처 공유, 광고, 욕설과 성적 유도는 금지돼요. 실제 본인 인증은 제공되지 않으며 신고는 실시간 처리되지 않아요.'
 const privacy =
-  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수를 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
+  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 숲 성장 일수와 마지막 성장일, 꽃 수, 꾸미기 보유·배치 정보와 잎새 구매 기록을 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·숲 정보와 이전 옷장 기록, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
 const row = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -130,7 +129,7 @@ function Took({ token, exit }) {
       if (!data.wait) extend(0)
       last.current = data
       set(data)
-      return true
+      return data
     } catch {
       note('연결을 확인하고 다시 시도해 주세요.')
     } finally {
@@ -394,35 +393,23 @@ function Took({ token, exit }) {
     </View>
   )
   if (panel === 'forest' && !w && !chat)
-    return <Forest data={s.forest} dark={dark} close={() => show('')} />
+    return (
+      <Forest run={run} data={s.forest} dark={dark} close={() => show('')} />
+    )
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
-      {chat || w ? (
-        <Image
-          accessible={false}
-          source={dark ? require('./nightmist.png') : require('./mist.png')}
-          resizeMode="stretch"
-          style={{
-            position: 'absolute',
-            width: '100%',
-            height: '100%',
-            top: 0,
-            left: 0,
-            opacity: chat ? 0.25 : 1,
-          }}
-        />
-      ) : (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            height: '49%',
-            width: '100%',
-          }}
-        >
-          <Scene data={s.forest} dark={dark} fade />
-        </View>
-      )}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          height: chat ? '66%' : '49%',
+          width: '100%',
+          opacity: chat ? 0.56 : w ? 0.48 : 1,
+        }}
+      >
+        <Scene data={s.forest} dark={dark} fade />
+      </View>
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -518,7 +505,17 @@ function Took({ token, exit }) {
                 </Pressable>
               ))}
             </ScrollView>
-            {text('상대의 말풍선을 누르면 신고할 수 있어요.', 12)}
+            <View
+              style={{
+                alignSelf: 'center',
+                backgroundColor: paper,
+                borderRadius: 14,
+                paddingHorizontal: 10,
+                paddingVertical: 3,
+              }}
+            >
+              {text('상대의 말풍선을 누르면 신고할 수 있어요.', 12)}
+            </View>
             {form}
           </>
         ) : w ? (

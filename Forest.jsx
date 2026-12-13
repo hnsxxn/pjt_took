@@ -1,3 +1,6 @@
+import { Details, Meadow } from './Decor'
+import { Garden } from './Garden'
+import { emptyGarden, decorate, packSize } from './forest.mjs'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   View,
@@ -129,10 +132,10 @@ function Bloom({ i }) {
 export function Scene({
   data = {},
   dark = false,
-  time = -1,
-  season = -1,
+  time = data.time ?? -1,
+  season = data.season ?? -1,
   fade = false,
-  cabin = false,
+  cabin = data.wear?.land === 'cabin',
 }) {
   const [now, clock] = useState(() => new Date())
   useEffect(() => {
@@ -166,7 +169,8 @@ export function Scene({
         height: w + '%',
         left: x - w / 2 + '%',
         top: y - w * 0.93 + '%',
-        transform: [{ rotate: motion('-1.2deg', '1.2deg') }],
+        transformOrigin: '50% 93%',
+        transform: [{ rotate: motion('-1.7deg', '1.7deg') }],
       }}
     >
       <Image
@@ -189,17 +193,6 @@ export function Scene({
       )}
       {n >= 6 && tree(24, 76, 24, 'second')}
       {n >= 8 && tree(78, 78, 32, 'third')}
-      <View
-        style={{
-          ...abs,
-          top: '71%',
-          left: '36%',
-          width: '28%',
-          height: '3%',
-          borderRadius: 80,
-          backgroundColor: '#203F2E38',
-        }}
-      />
       {cabin && (
         <View
           style={{
@@ -260,7 +253,8 @@ export function Scene({
             width: '100%',
             height: n === 0 ? '27%' : n === 1 ? '21%' : '25%',
             alignItems: 'center',
-            transform: [{ rotate: motion('-1deg', '1deg') }],
+            transformOrigin: '50% 84%',
+            transform: [{ rotate: motion('-2.5deg', '2.5deg') }],
           }}
         >
           <Sprout size="100%" level={n} />
@@ -268,6 +262,8 @@ export function Scene({
       ) : (
         tree(50, 73, [0, 0, 0, 25, 37, 52, 52, 54, 58][n], 'main')
       )}
+      <Details wear={data.wear} motion={motion} n={n} />
+      <Meadow motion={motion} />
       {Array.from({ length: data.flowers || 0 }, (_, i) => (
         <Bloom i={i} key={i} />
       ))}
@@ -342,20 +338,41 @@ export function Drop() {
 export function Forest({
   data = { days: 0, flowers: 0 },
   close,
+  run,
   demo = false,
   dark = false,
 }) {
-  const [preview, show] = useState(demo),
+  const [preview, show] = useState(false),
     [index, seek] = useState(5),
     [time, light] = useState(demo ? 0 : -1),
     [season, plant] = useState(demo ? 0 : -1)
   const [sound, toggle] = useState(false),
     [error, note] = useState(false)
-  const [cabin, build] = useState(false)
+  const [sample, setSample] = useState(() => ({
+    ...emptyGarden(),
+    days: 30,
+    flowers: 3,
+    time: 0,
+    season: 0,
+    leaves: 3,
+  }))
+  const garden = demo ? sample : { ...emptyGarden(), leaves: 0, ...data }
+  const [notice, inform] = useState('')
+  async function update(action, params) {
+    if (!demo) return run(action, params)
+    const next =
+      action === 'trial'
+        ? { ...sample, leaves: sample.leaves + packSize }
+        : decorate(sample, { action, ...params }, (n) =>
+            Math.floor(Math.random() * n),
+          )
+    setSample(next)
+    return { forest: next }
+  }
   const play = useBreeze()
   const current = preview
-    ? { days: milestones[index], flowers: index > 0 ? 3 : 0 }
-    : data
+    ? { ...garden, days: milestones[index], flowers: index > 0 ? 3 : 0 }
+    : garden
   const ink = dark ? '#FAF8EF' : green
   const label = (t, size = 14, bold = false, color = ink) => (
     <Text
@@ -410,7 +427,7 @@ export function Forest({
           style={{
             width: '100%',
             maxWidth: 430,
-            gap: 13,
+            gap: 8,
             alignItems: 'center',
           }}
         >
@@ -435,17 +452,17 @@ export function Forest({
           <View
             style={{
               width: '100%',
+              maxWidth: 345,
               aspectRatio: 1,
               overflow: 'hidden',
               borderRadius: 32,
             }}
           >
             <Scene
-              cabin={preview && cabin}
               data={current}
               dark={dark}
-              time={time}
-              season={season}
+              time={preview ? time : garden.time}
+              season={preview ? season : garden.season}
             />
           </View>
           {preview ? (
@@ -462,16 +479,30 @@ export function Forest({
             </View>
           ) : (
             <>
-              {label(names[stage(data.days)], 21, true)}
+              <View style={row}>
+                {label(names[stage(garden.days)], 18, true)}
+                {btn(
+                  '숲 미리보기',
+                  () => {
+                    plant(garden.season)
+                    light(garden.time)
+                    show(true)
+                  },
+                  false,
+                )}
+              </View>
               {label(
-                data.days
-                  ? '이야기를 나눈 날은 총 ' +
-                      data.days +
-                      '일이에요. 쉬어도 숲은 그대로예요.'
-                  : '서로 첫 문장을 나누면 새싹이 돋아요.',
+                demo
+                  ? '체험용 숲 · 결제와 계정 저장 없이 꾸며 보세요.'
+                  : garden.flowers
+                    ? '누군가 남긴 고마움이 꽃으로 피었어요.'
+                    : garden.days
+                      ? '함께 이야기한 날 ' +
+                        garden.days +
+                        '일 · 하루 첫 대화에 잎새 1개'
+                      : '첫 대화를 나누면 새싹이 돋고 잎새 1개를 받아요.',
+                13,
               )}
-              {!!data.flowers && label('누군가 남긴 고마움이 꽃으로 피었어요.')}
-              {btn('숲 미리보기', () => show(true), true)}
             </>
           )}
           {preview && (
@@ -501,23 +532,31 @@ export function Forest({
                 ))}
               </View>
               {btn(
-                cabin ? '오두막 빼기' : '작은 오두막 놓아보기',
-                () => build(!cabin),
-                cabin,
+                '이 풍경 적용하기',
+                async () => {
+                  if (await update('scenery', { time, season })) {
+                    show(false)
+                    inform('')
+                  } else inform('저장에 실패했어요.')
+                },
+                true,
               )}
-              {label(
-                cabin
-                  ? '오두막 1,900원 예상 · 결제 없는 체험이에요.'
-                  : '미리 본 모습은 저장되지 않아요.',
-                13,
-              )}
+              {btn('자동 시간 · 계절', () => {
+                light(-1)
+                plant(-1)
+              })}
+              {label('성장 일수와 예시 꽃은 저장되지 않아요.', 12)}
               {btn('내 숲으로', () => {
                 show(false)
-                build(false)
+                inform('')
                 light(-1)
                 plant(-1)
               })}
             </>
+          )}
+          {!!notice && label(notice, 13)}
+          {!preview && (
+            <Garden garden={garden} dark={dark} demo={demo} run={update} />
           )}
         </View>
       </ScrollView>
