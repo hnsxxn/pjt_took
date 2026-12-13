@@ -1,3 +1,5 @@
+import { Closet } from './Closet'
+import { Tookie } from './Tookie'
 import Welcome from './Welcome'
 import { Mark } from './Logo'
 import React, { useState, useEffect, useRef } from 'react'
@@ -19,7 +21,7 @@ import { read, save, endpoint } from './session'
 const rules =
   '만 19세 이상 비공개 테스트입니다. 연락처 공유, 광고, 욕설과 성적 유도는 금지돼요. 실제 본인 인증은 제공되지 않으며 신고는 실시간 처리되지 않아요.'
 const privacy =
-  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화를 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정 정보, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
+  '자동 로그인 선택 시 이 기기에 인증키를 저장해요. 서버에 아이디와 비밀번호 해시, 동의 시각, 대화, 옷장 보유·착용 정보, 점 잔액과 적립일을 저장해요. 종료한 대화는 24시간 후, 신고한 문장과 사유는 7일 후 삭제해요. 탈퇴 시 계정·옷장 정보, 인증키와 본인의 일반 메시지를 삭제해요. 민감한 정보는 입력하지 마세요.'
 const row = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -275,6 +277,10 @@ function Took({ token, exit }) {
       </View>
     </View>
   )
+  async function openCloset() {
+    show('')
+    if (await run('visit')) show('closet')
+  }
   const sheet = (
     <View
       style={{
@@ -289,6 +295,7 @@ function Took({ token, exit }) {
       {text(panel, 21, ink, true)}
       {panel === '설정' && (
         <>
+          {!chat && !w && btn('내 툭이', openCloset)}
           {btn(dark ? '라이트 모드' : '다크 모드', () => {
             theme(!dark)
             show('')
@@ -366,6 +373,10 @@ function Took({ token, exit }) {
       {btn('닫기', () => show(''))}
     </View>
   )
+  if (panel === 'closet' && s.closet && !w && !chat)
+    return (
+      <Closet data={s.closet} dark={dark} close={() => show('')} run={run} />
+    )
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
       <Image
@@ -387,7 +398,23 @@ function Took({ token, exit }) {
         style={{ flex: 1, paddingHorizontal: 19 }}
       >
         <View style={{ ...row, height: 64 }}>
-          {chat || w ? logo(65) : <View />}
+          {chat || w ? (
+            logo(65)
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="옷장 열기"
+              onPress={openCloset}
+              style={{
+                width: 44,
+                height: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Tookie mini size={40} wear={s.closet?.wear} />
+            </Pressable>
+          )}
           <Pressable
             accessibilityLabel="설정"
             accessibilityRole="button"

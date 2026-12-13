@@ -1,3 +1,4 @@
+import { initial, change, reward, dayKST, summary } from './rewards.mjs'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import {
@@ -17,6 +18,7 @@ const run = (s, ...p) => db.prepare(s).run(...p),
   all = (s, ...p) => db.prepare(s).all(...p)
 db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,token TEXT UNIQUE,seen INTEGER,agreed INTEGER,last INTEGER DEFAULT 0,banned INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS accounts(uid INTEGER PRIMARY KEY, handle TEXT UNIQUE, salt TEXT, digest BLOB, expires INTEGER);
+CREATE TABLE IF NOT EXISTS closets(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS queue(u PRIMARY KEY,body,t);
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY,a,b,started,ended);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,r,u,body,t,k,UNIQUE(u,k));
@@ -69,10 +71,27 @@ clean()
 setInterval(clean, 30000)
 const active = (u) =>
   one('SELECT * FROM rooms WHERE ended IS NULL AND (a=? OR b=?)', u, u)
+function closet(u) {
+  const row = one('SELECT data FROM closets WHERE uid=?', u)
+  return row ? JSON.parse(row.data) : initial()
+}
+function storeCloset(u, data) {
+  run(
+    'INSERT INTO closets(uid,data) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data',
+    u,
+    JSON.stringify(data),
+  )
+}
+function earn(u, kind, t) {
+  const current = closet(u)
+  const next = reward(current, kind, dayKST(t))
+  if (next !== current) storeCloset(u, next)
+}
 function state(u) {
   const r = active(u),
     q = one('SELECT * FROM queue WHERE u=?', u)
   return {
+    closet: summary(closet(u), dayKST(now())),
     agreed: !!one('SELECT agreed FROM users WHERE id=?', u).agreed,
     room: r?.id,
     wait: q && { body: q.body, seconds: Math.floor((now() - q.t) / 1000) },
@@ -88,7 +107,19 @@ function state(u) {
 const attempts = new Map()
 function api(
   token,
-  { action, body, k, room, id, reason, username, password, consent, remember },
+  {
+    action,
+    item,
+    body,
+    k,
+    room,
+    id,
+    reason,
+    username,
+    password,
+    consent,
+    remember,
+  },
 ) {
   if (action === 'signup' || action === 'login') {
     const handle =
@@ -167,6 +198,7 @@ function api(
     return { expired: true }
   }
   if (action === 'delete') {
+    run('DELETE FROM closets WHERE uid=?', u)
     run('DELETE FROM accounts WHERE uid=?', u)
     if (r) {
       run('UPDATE rooms SET ended=? WHERE id=?', t, r.id)
@@ -178,6 +210,13 @@ function api(
     return { expired: true }
   }
   if (!user.agreed) throw '성인 확인과 동의가 필요해요.'
+  if (['visit', 'redeem', 'wear', 'remove'].includes(action)) {
+    if (r || one('SELECT u FROM queue WHERE u=?', u))
+      throw '대화를 마친 뒤 옷장을 열어 주세요.'
+    if (action === 'visit') earn(u, 'visit', t)
+    else storeCloset(u, change(closet(u), item, action))
+    return state(u)
+  }
   if (action === 'cancel') {
     run('DELETE FROM queue WHERE u=?', u)
     return state(u)
@@ -202,6 +241,7 @@ function api(
     run('UPDATE users SET last=? WHERE id=?', t, u)
     if (!room) {
       if (r || one('SELECT u FROM queue WHERE u=?', u)) return state(u)
+      earn(u, 'first', t)
       const pool = all(
         `SELECT q.* FROM queue q JOIN users x ON x.id=q.u WHERE q.u<>? AND x.seen>? AND x.banned=0 AND NOT EXISTS(SELECT 1 FROM blocks WHERE (u=? AND v=q.u) OR (u=q.u AND v=?)) ORDER BY q.t LIMIT 5`,
         u,

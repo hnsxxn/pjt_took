@@ -34,6 +34,57 @@ before(async () => {
     '/api'
 })
 after(() => child?.kill())
+import { initial, dayKST, reward, catalog } from '../rewards.mjs'
+test('KST midnight, nonconsecutive milestones and daily caps', () => {
+  const day = dayKST(Date.parse('2026-12-13T14:59:59Z'))
+  assert.equal(dayKST(Date.parse('2026-12-13T15:00:00Z')), day + 1)
+  let s = initial()
+  for (let i = 0; i < 7; i++) {
+    for (const kind of ['visit', 'first']) {
+      s = reward(s, kind, day + i * 2)
+      assert.equal(reward(s, kind, day + i * 2), s)
+    }
+    assert.equal(s.balance, [2, 4, 8, 10, 12, 14, 20][i])
+  }
+  assert.equal(
+    catalog.reduce((n, p) => n + p.cost, 0),
+    37,
+  )
+})
+test('private wardrobe, retries, funds, valid first lines and relogin', async () => {
+  const username = 'closet'
+  const key = await signup(username)
+  assert.ok((await send(key, ' ')).error)
+  assert.equal((await api('state', key)).closet.balance, 0)
+  const visits = await Promise.all([api('visit', key), api('visit', key)])
+  for (const v of visits) assert.equal(v.closet.balance, 1)
+  for (const action of ['wear', 'redeem'])
+    assert.ok((await api(action, key, { item: 'cap', cost: 0 })).error)
+  for (const action of ['redeem', 'redeem', 'remove', 'wear']) {
+    const { closet: c } = await api(action, key, { item: 'sprout' })
+    assert.equal(c.balance, 0)
+    assert.deepEqual(c.owned, ['sprout'])
+    assert.equal(c.wear.head, action === 'remove' ? undefined : 'sprout')
+  }
+  await api('trial', key, { points: 12 })
+  assert.equal((await send(key, '오늘')).closet.balance, 1)
+  assert.ok((await api('visit', key)).error)
+  await api('cancel', key)
+  await delay(700)
+  assert.equal((await send(key, '다시')).closet.balance, 1)
+  await api('cancel', key)
+  const fresh = await api('login', '', { username, password })
+  assert.equal((await api('state', fresh.key)).closet.wear.head, 'sprout')
+  assert.deepEqual(
+    (await api('state', await signup('otheruser'))).closet.owned,
+    [],
+  )
+  await api('delete', fresh.key)
+  assert.deepEqual(
+    (await api('state', await signup(username))).closet.owned,
+    [],
+  )
+})
 test('consent, login, session rotation and logout', async () => {
   const username = 'alpha'
   assert.ok((await api('signup', '', { username, password })).error)
